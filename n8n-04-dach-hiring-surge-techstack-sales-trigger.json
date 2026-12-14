@@ -1,0 +1,226 @@
+{
+  "name": "DACH B2B Sales Intent: Hiring Surge + JD Tech-Stack Trigger (13 ATS)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## DACH B2B Sales Intent: Hiring Surge + JD Tech-Stack Trigger\n\n### How it works\nEvery weekday morning, this workflow queries **EuroJobData Company Hiring Signals** across **13 live ATS platforms** (`Personio`, `softgarden`, `JOIN`, `Recruitee`, `Teamtailor`, `SmartRecruiters`, `Greenhouse`, `Ashby`, `Lever`, `Workable`, `BambooHR`, `Breezy HR`, `Rippling`) for companies in Germany, Austria, and Switzerland that are actively scaling headcount **and** mentioning your target technologies (e.g., `Kubernetes`, `AWS`, `Salesforce`, `Snowflake`, `SAP`) inside their live job descriptions.\n\nNew accounts are automatically deduplicated via n8n static data, logged to **Google Sheets** (ready for Clay / HubSpot / Pipedrive sync), and sent as high-intent alerts to **Slack**.\n\n### Setup\n1. Create a free [Apify](https://apify.com) account and copy your API token.\n2. Attach an **HTTP Bearer Auth** credential (your Apify token) to **Fetch Hiring + Tech-Stack Signals**.\n3. Open **Configure Tech-Stack ICP** and set your target `countries`, `techStack` keywords, `minNewJobs7d`, and `slackChannel`.\n4. Connect **Google Sheets** and **Slack**, update your Sheet ID, and run once manually to verify.\n\n### Pricing note\nOnly **$0.008 per matching company** ($0.20 for a 25-company weekly intent list; up to -40% tiered volume discounts).",
+        "height": 580,
+        "width": 440,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 20]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & Tech-Stack ICP\nRuns weekdays at 07:30 CET with configurable DACH countries and JD tech-stack filters.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-1",
+      "name": "Sticky Note - Trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Query 13-ATS Hiring Signals & Deduplicate\nFetches companies surging in hiring with matching JD technologies and skips previously alerted accounts.",
+        "height": 340,
+        "width": 540,
+        "color": 7
+      },
+      "id": "note-sec-2",
+      "name": "Sticky Note - Signals",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. CRM Log & Sales Slack Alert\nAppends new high-intent accounts to Google Sheets and posts a brief to your sales channel.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "note-sec-3",
+      "name": "Sticky Note - Destinations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1360, 100]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Weekdays 07:30 CET",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 220]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-countries",
+              "name": "countries",
+              "value": "=[\"DE\", \"AT\", \"CH\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-tech",
+              "name": "techStack",
+              "value": "=[\"Kubernetes\", \"AWS\", \"TypeScript\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-min-open",
+              "name": "minOpenJobs",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "cfg-min-new",
+              "name": "minNewJobs7d",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max",
+              "name": "maxResults",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "cfg-channel",
+              "name": "slackChannel",
+              "value": "#b2b-intent-signals",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Configure Tech-Stack ICP",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~company-hiring-signals/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ countries: $json.countries, techStack: $json.techStack, minOpenJobs: $json.minOpenJobs, minNewJobs7d: $json.minNewJobs7d, sortBy: 'newJobs7d', maxResults: $json.maxResults }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "fetch-signals",
+      "name": "Fetch Hiring + Tech-Stack Signals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configure Tech-Stack ICP').first().json;\nconst staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.seenCompanyIds)) staticData.seenCompanyIds = [];\nconst seen = new Set(staticData.seenCompanyIds);\n\nconst out = [];\nfor (const item of items) {\n  const d = item.json || {};\n  const id = d.id || `${d.ats}:${d.slug}`;\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n  const topTech = Array.isArray(d.topTech) ? d.topTech.slice(0, 6).join(', ') : '';\n  const countries = Array.isArray(d.countries) ? d.countries.join(', ') : '';\n  const sample = Array.isArray(d.sampleTitles) ? d.sampleTitles.slice(0, 3).join(' | ') : '';\n  out.push({\n    json: {\n      detectedAt: new Date().toISOString(),\n      companyId: id,\n      companyName: d.name || d.slug || '',\n      ats: d.ats || '',\n      careersUrl: d.careersUrl || '',\n      openJobs: d.openJobs || 0,\n      newJobs7d: d.newJobs7d || 0,\n      hiringVelocity7dPct: d.hiringVelocity7dPct || 0,\n      remoteRatioPct: d.remoteRatioPct || 0,\n      countries,\n      topTech,\n      sampleTitles: sample,\n      slackChannel: cfg.slackChannel || '#b2b-intent-signals',\n      slackText: `*Hiring + Tech-Stack Trigger:* *${d.name || d.slug}* (${d.ats})\\n• *Open Roles:* ${d.openJobs} (+${d.newJobs7d} in 7d, ${d.hiringVelocity7dPct}% velocity) | *Markets:* ${countries || 'n/a'}\\n• *JD Tech Stack:* ${topTech || 'n/a'}\\n• *Sample Roles:* ${sample || 'n/a'}\\n• <${d.careersUrl}|View Careers Page>`,\n    },\n  });\n}\nstaticData.seenCompanyIds = [...seen].slice(-5000);\nreturn out;"
+      },
+      "id": "dedup-format",
+      "name": "Deduplicate & Format Intent Trigger",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 280]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "HiringIntent",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Append Intent Account to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1420, 200]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert",
+      "name": "Send Sales Intent Alert in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1420, 380]
+    }
+  ],
+  "connections": {
+    "Weekdays 07:30 CET": {
+      "main": [[{ "node": "Configure Tech-Stack ICP", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Configure Tech-Stack ICP", "type": "main", "index": 0 }]]
+    },
+    "Configure Tech-Stack ICP": {
+      "main": [[{ "node": "Fetch Hiring + Tech-Stack Signals", "type": "main", "index": 0 }]]
+    },
+    "Fetch Hiring + Tech-Stack Signals": {
+      "main": [[{ "node": "Deduplicate & Format Intent Trigger", "type": "main", "index": 0 }]]
+    },
+    "Deduplicate & Format Intent Trigger": {
+      "main": [
+        [
+          { "node": "Append Intent Account to Sheets", "type": "main", "index": 0 },
+          { "node": "Send Sales Intent Alert in Slack", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

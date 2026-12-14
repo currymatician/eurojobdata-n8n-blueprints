@@ -1,0 +1,220 @@
+{
+  "name": "Daily DACH Career-Site Recruiter Feed (Personio, softgarden, JOIN & 13 ATS)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily DACH Career-Site Recruiter Feed (13 ATS Direct)\n\n### How it works\nEvery weekday at 08:00 CET, this workflow queries **EuroJobData Career-Site Jobs** (`latestDayOnly: true`) across **13 direct company ATS career sites** (including DACH leaders **Personio**, **softgarden**, **JOIN**, **Recruitee**, **Teamtailor**, **SmartRecruiters**, plus **Greenhouse**, **Ashby**, **Lever**, **Workable**, **BambooHR**, **Breezy HR**, and **Rippling**) — bypassing reposted job boards to catch fresh employer openings the day they go live.\n\nEach newly posted job is deduplicated via n8n static data, logged to **Google Sheets** for agency/recruiter tracking, and posted to **Slack**.\n\n### Setup\n1. Create a free [Apify](https://apify.com) account and copy your API token.\n2. Attach an **HTTP Bearer Auth** credential (your Apify token) to **Fetch Fresh DACH ATS Jobs**.\n3. Open **Configure Recruiter Search** to customize `query`, `countries`, `ats`, `remote`, and `slackChannel`.\n4. Connect **Google Sheets** and **Slack**, update your Sheet ID, and run once manually to verify.\n\n### Pricing note\nOnly **$0.004 per delivered job** ($4.00/1k — 3x cheaper than competing career-site APIs, with up to -40% tiered volume discounts).",
+        "height": 580,
+        "width": 440,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 20]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Daily Trigger & Role Filter\nRuns weekdays at 08:00 CET with customizable role keywords, DACH countries, and ATS selection.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-1",
+      "name": "Sticky Note - Trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Pull Fresh 24h Career-Site Jobs & Deduplicate\nQueries the daily 13-ATS index (`latestDayOnly: true`) and filters out already-processed job URLs.",
+        "height": 340,
+        "width": 540,
+        "color": 7
+      },
+      "id": "note-sec-2",
+      "name": "Sticky Note - Jobs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Agency Tracker & Slack Feed\nWrites direct-employer roles to Google Sheets and posts alerts to your recruiting Slack channel.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "note-sec-3",
+      "name": "Sticky Note - Destinations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1360, 100]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Weekdays 08:00 CET",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 220]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-query",
+              "name": "query",
+              "value": "engineer",
+              "type": "string"
+            },
+            {
+              "id": "cfg-countries",
+              "name": "countries",
+              "value": "=[\"DE\", \"AT\", \"CH\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-ats",
+              "name": "ats",
+              "value": "=[\"personio\", \"softgarden\", \"join\", \"recruitee\", \"bamboohr\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-max",
+              "name": "maxResults",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "cfg-channel",
+              "name": "slackChannel",
+              "value": "#dach-recruiting-feed",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Configure Recruiter Search",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~career-site-jobs/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.query, countries: $json.countries, ats: $json.ats, latestDayOnly: true, maxResults: $json.maxResults }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "fetch-jobs",
+      "name": "Fetch Fresh DACH ATS Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configure Recruiter Search').first().json;\nconst staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.seenJobIds)) staticData.seenJobIds = [];\nconst seen = new Set(staticData.seenJobIds);\n\nconst out = [];\nfor (const item of items) {\n  const j = item.json || {};\n  const key = j.id || j.url || `${j.company}:${j.title}`;\n  if (!key || seen.has(key)) continue;\n  seen.add(key);\n  const loc = [j.city, j.country].filter(Boolean).join(', ') || j.location || 'DACH';\n  out.push({\n    json: {\n      fetchedAt: new Date().toISOString(),\n      jobId: key,\n      company: j.company || '',\n      title: j.title || '',\n      ats: j.ats || '',\n      location: loc,\n      remote: j.remote || '',\n      department: j.department || '',\n      postedAt: j.postedAt || '',\n      url: j.url || '',\n      slackChannel: cfg.slackChannel || '#dach-recruiting-feed',\n      slackText: `*New Direct-Employer Role (${j.ats}):* *${j.company}* — ${j.title}\\n• *Location:* ${loc} (${j.remote || 'onsite'}) | *Dept:* ${j.department || 'n/a'}\\n• <${j.url}|Apply / View Career Page>`,\n    },\n  });\n}\nstaticData.seenJobIds = [...seen].slice(-10000);\nreturn out;"
+      },
+      "id": "dedup-jobs",
+      "name": "Deduplicate & Format Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 280]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "DailyDachJobs",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Append Fresh Jobs to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1420, 200]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert",
+      "name": "Post New Roles to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1420, 380]
+    }
+  ],
+  "connections": {
+    "Weekdays 08:00 CET": {
+      "main": [[{ "node": "Configure Recruiter Search", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Configure Recruiter Search", "type": "main", "index": 0 }]]
+    },
+    "Configure Recruiter Search": {
+      "main": [[{ "node": "Fetch Fresh DACH ATS Jobs", "type": "main", "index": 0 }]]
+    },
+    "Fetch Fresh DACH ATS Jobs": {
+      "main": [[{ "node": "Deduplicate & Format Jobs", "type": "main", "index": 0 }]]
+    },
+    "Deduplicate & Format Jobs": {
+      "main": [
+        [
+          { "node": "Append Fresh Jobs to Sheets", "type": "main", "index": 0 },
+          { "node": "Post New Roles to Slack", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
