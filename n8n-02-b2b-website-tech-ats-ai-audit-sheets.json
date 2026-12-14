@@ -1,0 +1,257 @@
+{
+  "name": "B2B Website Tech Stack, ATS & AI Readiness (llms.txt) Lead Enricher",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## B2B Website Tech Stack, ATS & AI Readiness (llms.txt) Lead Enricher\n\n### How it works\nThis workflow audits a list of B2B target company domains using the **EuroJobData Website Tech Stack, ATS, SEO & AI Audit** Apify Actor. For every domain it detects 50+ technologies, recruiting ATS platforms (`Personio`, `softgarden`, `Greenhouse`, `Ashby`, `Workday`), MX email host (`Google Workspace`, `Microsoft 365`), security headers, `/llms.txt`, and AI crawler policies (`GPTBot`, `ClaudeBot`, `PerplexityBot`). It writes all enriched records to Google Sheets and sends instant Slack alerts for high-priority agency prospects missing `/llms.txt` or scoring below your AI-readiness threshold.\n\n### Setup\n1. Create a free [Apify](https://apify.com) account and copy your API token.\n2. In **Run Bulk Domain Tech & AI Audit**, attach an **HTTP Bearer Auth** credential with your Apify token.\n3. Open **Configure Target Domains** and edit the domain list, minimum AI-readiness threshold (`70`), and target Slack channel.\n4. Connect your **Google Sheets** and **Slack** credentials, select your spreadsheet ID and sheet tab (`EnrichedLeads`), then test manually before activating.\n\n### Customization\n- Swap **Configure Target Domains** with a Google Sheets or HubSpot trigger to enrich new inbound leads automatically.\n- Adjust the qualification rule in **Score & Qualify Agency Prospects** to trigger on specific ATS tools (e.g., `personio` or `greenhouse`).",
+        "height": 560,
+        "width": 440,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & Domain List\nRuns weekly on Mondays at 08:30 (or on demand) and sets the domains and qualification thresholds.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-1",
+      "name": "Sticky Note - Trigger & Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Bulk Tech, ATS & AI Audit\nAudits each domain via Apify, normalizes flat CRM fields, and flags hot prospects needing SEO/AI or recruiting help.",
+        "height": 340,
+        "width": 740,
+        "color": 7
+      },
+      "id": "note-sec-2",
+      "name": "Sticky Note - Audit & Qualify",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. CRM Log & Hot Lead Alert\nLogs every audited domain to Google Sheets and routes qualified high-priority prospects straight to Slack.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "note-sec-3",
+      "name": "Sticky Note - Destinations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1560, 100]
+    },
+    {
+      "parameters": {
+        "content": "### Update Slack Channel Before Activating\nReplace `#b2b-leads` with your real sales or agency channel before turning on the schedule.",
+        "height": 130,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-warn-slack",
+      "name": "Sticky Note - Slack Warning",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1580, 540]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Monday 08:30 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 220]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-domains",
+              "name": "domains",
+              "value": "=[\"apify.com\", \"stripe.com\", \"personio.de\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-ai-gap",
+              "name": "minAiReadinessScore",
+              "value": 70,
+              "type": "number"
+            },
+            {
+              "id": "cfg-channel",
+              "name": "slackChannel",
+              "value": "#b2b-leads",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Configure Target Domains",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~website-tech-seo-ai-audit/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, maxDomains: $json.domains.length }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "fetch-audit",
+      "name": "Run Bulk Domain Tech & AI Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configure Target Domains').first().json;\nconst threshold = Number(cfg.minAiReadinessScore) || 70;\n\nreturn items.map(item => {\n  const d = item.json || {};\n  const tech = Array.isArray(d.techStack) ? d.techStack : [];\n  const ats = Array.isArray(d.detectedAts) ? d.detectedAts : [];\n  const score = Number(d.aiReadinessScore ?? 0);\n  const hasLlmsTxt = Boolean(d.hasLlmsTxt);\n  const isHotProspect = !hasLlmsTxt || score < threshold;\n\n  return {\n    json: {\n      domain: d.domain || '',\n      statusCode: d.statusCode ?? null,\n      title: d.title || '',\n      techStack: tech.join(', '),\n      detectedAts: ats.join(', '),\n      emailProvider: d.emailProvider || '',\n      securityGrade: d.securityGrade || '',\n      hasLlmsTxt,\n      aiReadinessScore: score,\n      isHotProspect,\n      slackChannel: cfg.slackChannel || '#b2b-leads',\n      slackText: `*Hot B2B Prospect:* \\`${d.domain}\\` (AI Score: *${score}/100*, llms.txt: *${hasLlmsTxt ? 'Yes' : 'Missing'}*, Security: *${d.securityGrade || 'n/a'}*)\\n• *Tech:* ${tech.slice(0, 8).join(', ') || 'None detected'}\\n• *ATS:* ${ats.join(', ') || 'None'} | *Email Host:* ${d.emailProvider || 'Unknown'}`,\n    },\n  };\n});"
+      },
+      "id": "qualify-prospects",
+      "name": "Score & Qualify Agency Prospects",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-hot",
+              "leftValue": "={{ $json.isHotProspect }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-hot",
+      "name": "Filter Hot AI/SEO Prospects",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1320, 360]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "EnrichedLeads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Log All Audits to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1620, 180]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert",
+      "name": "Alert Hot Prospect in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1620, 360]
+    }
+  ],
+  "connections": {
+    "Monday 08:30 Schedule": {
+      "main": [[{ "node": "Configure Target Domains", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Configure Target Domains", "type": "main", "index": 0 }]]
+    },
+    "Configure Target Domains": {
+      "main": [[{ "node": "Run Bulk Domain Tech & AI Audit", "type": "main", "index": 0 }]]
+    },
+    "Run Bulk Domain Tech & AI Audit": {
+      "main": [[{ "node": "Score & Qualify Agency Prospects", "type": "main", "index": 0 }]]
+    },
+    "Score & Qualify Agency Prospects": {
+      "main": [
+        [
+          { "node": "Log All Audits to Google Sheets", "type": "main", "index": 0 },
+          { "node": "Filter Hot AI/SEO Prospects", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Filter Hot AI/SEO Prospects": {
+      "main": [
+        [{ "node": "Alert Hot Prospect in Slack", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

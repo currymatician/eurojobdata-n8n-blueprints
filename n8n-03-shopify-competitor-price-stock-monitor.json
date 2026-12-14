@@ -1,0 +1,260 @@
+{
+  "name": "Shopify Competitor Price Drop, Discount & Stock-Out Monitor (Slack & Sheets)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Shopify Competitor Price Drop, Discount & Stock-Out Monitor\n\n### How it works\nThis workflow scans one or more competitor Shopify storefronts daily via the **EuroJobData Shopify Store Intelligence** Apify Actor (`products`, `variants`, `minPrice`, `compareAtPrice`, `discountPct`, and `available`). It stores the latest product snapshot inside n8n workflow static data and automatically detects **price drops**, **new discounts**, **back-in-stock**, **out-of-stock**, and **newly launched SKUs**. Every detected change is archived to Google Sheets and sent to Slack in real time.\n\n### Setup\n1. Create a free [Apify](https://apify.com) account and copy your API token.\n2. In **Fetch Shopify Store Catalog**, add an **HTTP Bearer Auth** credential using your Apify token.\n3. Open **Configure Competitor Stores** and list your target Shopify domains (e.g., `snocks.com`, `waterdrop.de`) and minimum discount alert threshold.\n4. Connect **Google Sheets** and **Slack**, update the spreadsheet ID and channel name, and run once manually to seed your baseline snapshot.\n\n### Customization\n- Filter by a single collection (`collectionHandle`) or product keyword (`query`) in **Fetch Shopify Store Catalog**.\n- Change the schedule to every 4 hours during Black Friday or peak sales campaigns.",
+        "height": 540,
+        "width": 440,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Schedule & Store List\nRuns daily at 07:30 (or manually) and defines the Shopify stores and alert thresholds.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-1",
+      "name": "Sticky Note - Trigger & Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Fetch Catalog & Detect Changes\nPulls live Shopify prices and stock via Apify, compares against the previous snapshot, and emits only changed SKUs.",
+        "height": 340,
+        "width": 740,
+        "color": 7
+      },
+      "id": "note-sec-2",
+      "name": "Sticky Note - Fetch & Diff",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Log & Notify\nRecords every detected price or inventory change in Google Sheets and posts an alert to Slack.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "note-sec-3",
+      "name": "Sticky Note - Destinations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1560, 100]
+    },
+    {
+      "parameters": {
+        "content": "### Set Your Slack Channel First\nReplace `#competitor-watch` with your own channel before activating to avoid posting into the wrong channel.",
+        "height": 130,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-warn-slack",
+      "name": "Sticky Note - Slack Warning",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1580, 540]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Daily 07:30 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 220]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-stores",
+              "name": "stores",
+              "value": "=[\"snocks.com\", \"waterdrop.de\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-max-products",
+              "name": "maxProductsPerStore",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "cfg-min-disc",
+              "name": "minDiscountPct",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "cfg-channel",
+              "name": "slackChannel",
+              "value": "#competitor-watch",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Configure Competitor Stores",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~shopify-store-intelligence/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ stores: $json.stores, includeStoreAudit: true, includeDescription: false, maxProductsPerStore: $json.maxProductsPerStore, maxPagesPerStore: 3 }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "fetch-shopify",
+      "name": "Fetch Shopify Store Catalog",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.catalog || typeof staticData.catalog !== 'object') staticData.catalog = {};\nconst prevMap = staticData.catalog;\nconst isFirstRun = Object.keys(prevMap).length === 0;\nconst cfg = $('Configure Competitor Stores').first().json;\nconst minDisc = Number(cfg.minDiscountPct) || 15;\n\nconst changes = [];\nfor (const item of items) {\n  const p = item.json || {};\n  const key = `${p.storeDomain}:${p.productId || p.handle}`;\n  if (!p.storeDomain || !p.title) continue;\n  const prev = prevMap[key];\n  const curr = { price: p.minPrice, discountPct: p.discountPct || 0, available: Boolean(p.available) };\n\n  let eventType = null;\n  if (!prev) {\n    if (!isFirstRun) eventType = 'NEW_PRODUCT';\n    else if (curr.discountPct >= minDisc) eventType = 'ACTIVE_DISCOUNT';\n  } else {\n    if (curr.price != null && prev.price != null && curr.price < prev.price) eventType = 'PRICE_DROP';\n    else if (curr.discountPct >= minDisc && curr.discountPct > (prev.discountPct || 0)) eventType = 'NEW_DISCOUNT';\n    else if (!prev.available && curr.available) eventType = 'BACK_IN_STOCK';\n    else if (prev.available && !curr.available) eventType = 'OUT_OF_STOCK';\n  }\n\n  prevMap[key] = curr;\n  if (!eventType) continue;\n\n  const cur = p.currency || 'EUR';\n  changes.push({\n    json: {\n      detectedAt: new Date().toISOString(),\n      eventType,\n      storeDomain: p.storeDomain,\n      title: p.title,\n      vendor: p.vendor || '',\n      previousPrice: prev?.price ?? null,\n      currentPrice: p.minPrice,\n      compareAtPrice: p.compareAtPrice,\n      discountPct: curr.discountPct,\n      currency: cur,\n      available: curr.available,\n      url: p.url,\n      slackChannel: cfg.slackChannel || '#competitor-watch',\n      slackText: `*[${eventType}]* \\`${p.storeDomain}\\` — *${p.title}*\\n• Price: *${p.minPrice} ${cur}*${prev?.price != null && prev.price !== p.minPrice ? ` (was ${prev.price} ${cur})` : ''}${curr.discountPct ? ` | *-${curr.discountPct}% off*` : ''} | In Stock: *${curr.available ? 'Yes' : 'No'}*\\n• ${p.url}`,\n    },\n  });\n}\n\nreturn changes;"
+      },
+      "id": "diff-catalog",
+      "name": "Detect Price & Stock Changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-event",
+              "leftValue": "={{ $json.eventType }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-changes",
+      "name": "Only Changed SKUs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1320, 280]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ShopifyChanges",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Log Change to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1620, 200]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert",
+      "name": "Post Price Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1620, 380]
+    }
+  ],
+  "connections": {
+    "Daily 07:30 Schedule": {
+      "main": [[{ "node": "Configure Competitor Stores", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Configure Competitor Stores", "type": "main", "index": 0 }]]
+    },
+    "Configure Competitor Stores": {
+      "main": [[{ "node": "Fetch Shopify Store Catalog", "type": "main", "index": 0 }]]
+    },
+    "Fetch Shopify Store Catalog": {
+      "main": [[{ "node": "Detect Price & Stock Changes", "type": "main", "index": 0 }]]
+    },
+    "Detect Price & Stock Changes": {
+      "main": [[{ "node": "Only Changed SKUs", "type": "main", "index": 0 }]]
+    },
+    "Only Changed SKUs": {
+      "main": [
+        [
+          { "node": "Log Change to Google Sheets", "type": "main", "index": 0 },
+          { "node": "Post Price Alert to Slack", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

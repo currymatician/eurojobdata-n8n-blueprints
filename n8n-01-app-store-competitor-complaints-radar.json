@@ -1,0 +1,272 @@
+{
+  "name": "Apple App Store 1-2 Star Competitor Complaints Radar (Slack & Google Sheets)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Apple App Store 1-2 Star Competitor Complaints Radar\n\n### How it works\nThis workflow monitors one or more competitor iOS apps on the Apple App Store every morning, extracts newly posted 1-star and 2-star customer reviews via the **EuroJobData Apple App Store Intelligence** Apify Actor, deduplicates previously processed review IDs using workflow static data, automatically tags recurring complaint themes (`crash/bug`, `pricing/billing`, `sync/login`, `ui/ux`), logs every new complaint to Google Sheets, and posts an actionable alert to Slack. Built for SaaS product managers, ASO leads, and growth teams tracking competitor churn.\n\n### Setup\n1. Create a free [Apify](https://apify.com) account and copy your API token.\n2. In **Fetch 1-2 Star App Store Reviews**, create an **HTTP Bearer Auth** credential using your Apify API token.\n3. Open **Configure Target Apps** and replace the sample Apple App IDs (`1232780281`), countries (`us`, `de`), and rating ceiling (`2`).\n4. Connect your **Google Sheets** and **Slack** credentials, select your spreadsheet/sheet and target channel, then test once manually before activating.\n\n### Customization\n- Track multiple storefronts (e.g., `[\"us\", \"gb\", \"de\", \"at\", \"ch\"]`) in one run.\n- Change `maxRating` to `5` and `minRating` to `4` to mine 5-star customer praise instead of complaints.",
+        "height": 540,
+        "width": 440,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & Target Config\nRuns daily at 08:00 (or manually) and defines the Apple App IDs, countries, and star filter in one place.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-1",
+      "name": "Sticky Note - Trigger & Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Fetch, Deduplicate & Tag Churn Themes\nPulls 1-2 star iOS reviews from Apify, skips previously seen review IDs, and tags common complaint categories.",
+        "height": 340,
+        "width": 740,
+        "color": 7
+      },
+      "id": "note-sec-2",
+      "name": "Sticky Note - Fetch & Dedupe",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Log & Alert\nArchives every new complaint in Google Sheets and posts a summary alert to Slack.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "note-sec-3",
+      "name": "Sticky Note - Destinations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1560, 100]
+    },
+    {
+      "parameters": {
+        "content": "### Set Your Slack Channel First\nReplace `#product-feedback` with your own Slack channel before activating to avoid posting into the wrong workspace channel.",
+        "height": 130,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-warn-slack",
+      "name": "Sticky Note - Slack Warning",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1580, 540]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Daily 08:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 220]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-app-ids",
+              "name": "appIds",
+              "value": "=[\"1232780281\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-countries",
+              "name": "countries",
+              "value": "=[\"us\", \"de\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-min-rating",
+              "name": "minRating",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max-rating",
+              "name": "maxRating",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max-results",
+              "name": "maxResults",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "cfg-channel",
+              "name": "slackChannel",
+              "value": "#product-feedback",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Configure Target Apps",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~app-store-intelligence/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ mode: 'reviews', appIds: $json.appIds, countries: $json.countries, minRating: $json.minRating, maxRating: $json.maxRating, maxPagesPerApp: 2, maxResults: $json.maxResults }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "fetch-reviews",
+      "name": "Fetch 1-2 Star App Store Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.seenReviewIds)) staticData.seenReviewIds = [];\nconst seen = new Set(staticData.seenReviewIds);\nconst cfg = $('Configure Target Apps').first().json;\n\nconst tagTheme = (text) => {\n  const s = String(text || '').toLowerCase();\n  const tags = [];\n  if (/crash|bug|freeze|slow|lag|broken|error|absturz|fehler/.test(s)) tags.push('bug/crash');\n  if (/price|subscription|pay|billing|charge|refund|abo|teuer|preis/.test(s)) tags.push('pricing/billing');\n  if (/login|sign in|sync|offline|account|anmeld|synchron/.test(s)) tags.push('sync/login');\n  if (/ui|ux|design|confusing|update|layout|un\u00fcbersichtlich/.test(s)) tags.push('ui/ux');\n  return tags.length ? tags : ['general'];\n};\n\nconst fresh = [];\nfor (const item of items) {\n  const r = item.json || {};\n  const id = String(r.reviewId || r.id || '');\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n  const themes = tagTheme(`${r.title || ''} ${r.content || r.text || ''}`);\n  fresh.push({\n    json: {\n      reviewId: id,\n      appId: r.appId || '',\n      country: r.country || '',\n      rating: Number(r.rating) || 0,\n      version: r.version || '',\n      title: r.title || '',\n      content: String(r.content || r.text || '').slice(0, 800),\n      author: r.author || '',\n      updatedAt: r.updatedAt || r.date || new Date().toISOString(),\n      themes: themes.join(', '),\n      slackChannel: cfg.slackChannel || '#product-feedback',\n      slackText: `*[${r.rating}\u2605 iOS ${String(r.country || '').toUpperCase()}]* App \\`${r.appId}\\` (v${r.version || 'n/a'}) | *${themes.join(', ')}*\\n*${r.title || 'No title'}*\\n>${String(r.content || r.text || '').slice(0, 350).replace(/\\n+/g, ' ')}`,\n    },\n  });\n}\n\nstaticData.seenReviewIds = [...seen].slice(-3000);\nreturn fresh;"
+      },
+      "id": "dedupe-tag",
+      "name": "Deduplicate & Tag Churn Themes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 280]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-review",
+              "leftValue": "={{ $json.reviewId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-new",
+      "name": "Only New Complaints",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1320, 280]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "AppStoreComplaints",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Log Complaint to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1620, 200]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert",
+      "name": "Post Complaint Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1620, 380]
+    }
+  ],
+  "connections": {
+    "Daily 08:00 Schedule": {
+      "main": [[{ "node": "Configure Target Apps", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Configure Target Apps", "type": "main", "index": 0 }]]
+    },
+    "Configure Target Apps": {
+      "main": [[{ "node": "Fetch 1-2 Star App Store Reviews", "type": "main", "index": 0 }]]
+    },
+    "Fetch 1-2 Star App Store Reviews": {
+      "main": [[{ "node": "Deduplicate & Tag Churn Themes", "type": "main", "index": 0 }]]
+    },
+    "Deduplicate & Tag Churn Themes": {
+      "main": [[{ "node": "Only New Complaints", "type": "main", "index": 0 }]]
+    },
+    "Only New Complaints": {
+      "main": [
+        [
+          { "node": "Log Complaint to Google Sheets", "type": "main", "index": 0 },
+          { "node": "Post Complaint Alert to Slack", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

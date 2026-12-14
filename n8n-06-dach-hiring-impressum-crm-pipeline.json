@@ -1,0 +1,281 @@
+{
+  "name": "DACH B2B Outbound Pipeline: Fast-Growing Companies + Impressum, HRB & Tech Enricher",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## DACH B2B Outbound Pipeline: Hiring Signals + Impressum & Tech Enricher\n\n### How it works\nThis workflow automates daily B2B lead generation across Germany, Austria, and Switzerland (DACH). Every weekday morning it queries **EuroJobData Company Hiring Signals** for employers rapidly scaling headcount across 10 ATS platforms (`Personio`, `softgarden`, `Greenhouse`, `Ashby`, `Lever`, `Recruitee`, `SmartRecruiters`, `Teamtailor`, `Workable`, `JOIN`), deduplicates previously contacted domains via n8n static data, enriches every new domain with **EuroJobData DACH B2B Lead Enricher** (\u00a7 5 DDG Impressum *Gesch\u00e4ftsf\u00fchrer*, HRB, USt-IdNr., business email, 50+ tech stack, MX email host, and GLEIF LEI), appends clean CRM rows to Google Sheets, and notifies your sales team in Slack.\n\n### Setup\n1. Create a free [Apify](https://apify.com) account and copy your API token.\n2. Attach an **HTTP Bearer Auth** credential (your Apify token) to both Apify HTTP Request nodes.\n3. Open **Configure DACH ICP Filters** and set your target countries (`DE`, `AT`, `CH`), minimum open jobs, minimum 7-day new jobs, and Slack channel.\n4. Connect **Google Sheets** and **Slack**, update your Sheet ID, and run once manually to verify.\n\n### Customization\n- Filter by ATS (e.g., `[\"personio\", \"softgarden\"]`) to focus exclusively on DACH Mittelstand companies.\n- Connect Google Sheets directly to HubSpot, Pipedrive, or Clay for automated outbound sequences.",
+        "height": 580,
+        "width": 440,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-260, 20]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Trigger & DACH ICP Config\nRuns weekdays at 07:00 CET and sets target DACH countries and hiring velocity thresholds.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-1",
+      "name": "Sticky Note - Trigger & Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Detect Hiring Velocity & Extract Domains\nPulls fast-growing DACH employers via Apify and keeps only unseen corporate domains.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-2",
+      "name": "Sticky Note - Hiring Signals",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [780, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Impressum, Tech & LEI Enrichment\nEnriches every unseen domain with \u00a7 5 DDG Impressum, HRB, USt-IdNr., tech stack, and GLEIF LEI.",
+        "height": 340,
+        "width": 520,
+        "color": 7
+      },
+      "id": "note-sec-3",
+      "name": "Sticky Note - Enrich",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1340, 140]
+    },
+    {
+      "parameters": {
+        "content": "## 4. CRM Export & Sales Alert\nWrites enriched DACH accounts to Google Sheets and posts a qualified brief to Slack.",
+        "height": 420,
+        "width": 360,
+        "color": 7
+      },
+      "id": "note-sec-4",
+      "name": "Sticky Note - Destinations",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1900, 100]
+    },
+    {
+      "parameters": {
+        "content": "### Set Your Sales Slack Channel First\nReplace `#dach-sales` with your real sales channel before activating the weekday schedule.",
+        "height": 130,
+        "width": 320,
+        "color": 3
+      },
+      "id": "note-warn-slack",
+      "name": "Sticky Note - Slack Warning",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1920, 540]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Weekdays 07:00 CET",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 220]
+    },
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 360]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-countries",
+              "name": "countries",
+              "value": "=[\"DE\", \"AT\", \"CH\"]",
+              "type": "array"
+            },
+            {
+              "id": "cfg-min-open",
+              "name": "minOpenJobs",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "cfg-min-new",
+              "name": "minNewJobs7d",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max",
+              "name": "maxCompanies",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "cfg-channel",
+              "name": "slackChannel",
+              "value": "#dach-sales",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Configure DACH ICP Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [520, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~company-hiring-signals/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ countries: $json.countries, minOpenJobs: $json.minOpenJobs, minNewJobs7d: $json.minNewJobs7d, sortBy: 'newJobs7d', maxResults: $json.maxCompanies }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "fetch-hiring",
+      "name": "Fetch Fast-Growing DACH Companies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!Array.isArray(staticData.seenDomains)) staticData.seenDomains = [];\nconst seen = new Set(staticData.seenDomains);\nconst ATS_HOSTS = /(greenhouse|lever|ashbyhq|personio|softgarden|recruitee|workable|smartrecruiters|teamtailor|join\\.com)/i;\n\nconst freshDomains = [];\nfor (const item of items) {\n  const raw = item.json?.companyDomain || item.json?.boardUrl || '';\n  let host = '';\n  try {\n    host = new URL(raw.startsWith('http') ? raw : `https://${raw}`).hostname.replace(/^www\\./, '').toLowerCase();\n  } catch { continue; }\n  if (!host || !host.includes('.') || ATS_HOSTS.test(host) || seen.has(host)) continue;\n  seen.add(host);\n  freshDomains.push(host);\n}\n\nstaticData.seenDomains = [...seen].slice(-5000);\nif (!freshDomains.length) return [];\nreturn [{ json: { domains: freshDomains.slice(0, 20) } }];"
+      },
+      "id": "extract-domains",
+      "name": "Deduplicate Corporate Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1080, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/eurojobdata~dach-b2b-lead-enricher/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, checkGleifLei: true, maxDomains: $json.domains.length }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "enrich-dach",
+      "name": "Enrich Impressum, HRB, Tech & LEI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, 280]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configure DACH ICP Filters').first().json;\nreturn items.map(item => {\n  const d = item.json || {};\n  const reps = Array.isArray(d.representatives) ? d.representatives.join(', ') : '';\n  const emails = Array.isArray(d.emails) ? d.emails.join(', ') : '';\n  const tech = Array.isArray(d.techStack) ? d.techStack.slice(0, 8).join(', ') : '';\n  return {\n    json: {\n      enrichedAt: new Date().toISOString(),\n      domain: d.domain || '',\n      companyName: d.companyName || '',\n      legalForm: d.legalForm || '',\n      representatives: reps,\n      registerId: d.registerId || '',\n      registerCourt: d.registerCourt || '',\n      vatId: d.vatId || '',\n      emails,\n      city: d.city || '',\n      country: d.country || '',\n      emailProvider: d.emailProvider || '',\n      techStack: tech,\n      gleifLei: d.lei || '',\n      slackChannel: cfg.slackChannel || '#dach-sales',\n      slackText: `*New High-Growth DACH Account:* *${d.companyName || d.domain}* (\\`${d.domain}\\`)\\n• *Gesch\u00e4ftsf\u00fchrer:* ${reps || 'n/a'} | *HRB:* ${d.registerId || 'n/a'} | *USt-ID:* ${d.vatId || 'n/a'}\\n• *Email:* ${emails || 'n/a'} (${d.emailProvider || 'n/a'}) | *City:* ${d.city || 'n/a'}`,\n    },\n  };\n});"
+      },
+      "id": "format-crm",
+      "name": "Format CRM & Slack Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1640, 280]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "DachLeads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sheets-log",
+      "name": "Append Account to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [1960, 200]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-alert",
+      "name": "Notify Sales Team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1960, 380]
+    }
+  ],
+  "connections": {
+    "Weekdays 07:00 CET": {
+      "main": [[{ "node": "Configure DACH ICP Filters", "type": "main", "index": 0 }]]
+    },
+    "Manual Test Trigger": {
+      "main": [[{ "node": "Configure DACH ICP Filters", "type": "main", "index": 0 }]]
+    },
+    "Configure DACH ICP Filters": {
+      "main": [[{ "node": "Fetch Fast-Growing DACH Companies", "type": "main", "index": 0 }]]
+    },
+    "Fetch Fast-Growing DACH Companies": {
+      "main": [[{ "node": "Deduplicate Corporate Domains", "type": "main", "index": 0 }]]
+    },
+    "Deduplicate Corporate Domains": {
+      "main": [[{ "node": "Enrich Impressum, HRB, Tech & LEI", "type": "main", "index": 0 }]]
+    },
+    "Enrich Impressum, HRB, Tech & LEI": {
+      "main": [[{ "node": "Format CRM & Slack Payload", "type": "main", "index": 0 }]]
+    },
+    "Format CRM & Slack Payload": {
+      "main": [
+        [
+          { "node": "Append Account to Google Sheets", "type": "main", "index": 0 },
+          { "node": "Notify Sales Team in Slack", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
